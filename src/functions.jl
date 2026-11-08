@@ -17,8 +17,9 @@ abstract type AbstractClimaODEFunction end
     ClimaODEFunction(; T_exp_T_lim!, [T_imp!], [lim!], [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!])
 
 Container for all tendency and auxiliary functions used by IMEX and Rosenbrock
-time-stepping algorithms. Tendencies set to `nothing` are skipped, avoiding
-unnecessary allocations.
+time-stepping algorithms. Tendencies set to `nothing` are skipped.
+Without `T_exp!`, `T_lim!` and `T_exp_T_lim!`,
+`IMEXAlgorithm` allocates no explicit stage tendencies.
 
 # Keyword Arguments
 

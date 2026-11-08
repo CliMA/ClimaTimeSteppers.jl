@@ -13,8 +13,10 @@ Pre-allocated workspace for an unconstrained IMEX ARK timestep.
 
 # Fields
 - `U`: stage state (sparse container of length `s`).
-- `T_lim`: limited explicit tendency at each stage.
-- `T_exp`: explicit tendency at each stage.
+- `T_lim`: limited explicit tendency at each stage,
+  or `nothing` without an explicit or limited tendency.
+- `T_exp`: explicit tendency at each stage,
+  or `nothing` without an explicit or limited tendency.
 - `T_imp`: implicit tendency at each stage.
 - `temp`: scratch array for the implicit solve.
 - `γ`: common SDIRK diagonal coefficient (or `nothing` for non-SDIRK).
@@ -42,9 +44,10 @@ function init_cache(prob, alg::IMEXAlgorithm{Unconstrained}; kwargs...)
     inds_T_exp = filter(i -> !all(iszero, a_exp[:, i]) || !iszero(b_exp[i]), inds)
     inds_T_imp = filter(i -> !all(iszero, a_imp[:, i]) || !iszero(b_imp[i]), inds)
     U = zero(u0)
-    T_lim = SparseContainer(map(i -> zero(u0), collect(1:length(inds_T_exp))), inds_T_exp)
-    T_exp = SparseContainer(map(i -> zero(u0), collect(1:length(inds_T_exp))), inds_T_exp)
-    T_imp = SparseContainer(map(i -> zero(u0), collect(1:length(inds_T_imp))), inds_T_imp)
+    stage_buffers(inds) = SparseContainer(map(_ -> zero(u0), 1:length(inds)), inds)
+    T_lim = has_T_exp_T_lim(f) ? stage_buffers(inds_T_exp) : nothing
+    T_exp = has_T_exp_T_lim(f) ? stage_buffers(inds_T_exp) : nothing
+    T_imp = stage_buffers(inds_T_imp)
     temp = zero(u0)
     γs = unique(filter(!iszero, diag(a_imp)))
     γ = length(γs) == 1 ? γs[1] : nothing # TODO: This could just be a constant.

@@ -4,6 +4,9 @@ ClimaTimeSteppers.jl Release Notes
 main
 -------
 
+- ![][badge-🚀performance] `IMEXAlgorithm` allocates no explicit stage tendencies
+  for a function without an explicit tendency.
+
 v1.0.1
 -------
 

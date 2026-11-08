@@ -94,6 +94,28 @@ import ClimaTimeSteppers: ODEProblem, ODEFunction, solve
         @test sol.u[end][2] ≈ 2 * exp(-0.5) atol = 0.02
     end
 
+    @testset "IMEX with an implicit tendency only" begin
+        prob = ODEProblem(
+            ClimaODEFunction(;
+                T_imp! = ODEFunction(
+                    (du, u, p, t) -> (du .= -u);
+                    jac_prototype = zeros(2, 2),
+                    Wfact = (W, u, p, γ, t) -> (W .= -(γ + 1) .* Matrix(I, 2, 2)),
+                ),
+            ),
+            [1.0, 2.0],
+            (0.0, 0.5),
+            nothing,
+        )
+        alg = CTS.IMEXAlgorithm(ARS343(), NewtonsMethod(; max_iters = 2))
+        integrator = CTS.init(prob, alg; dt = 0.01, save_everystep = false)
+        # No explicit stage tendencies are allocated.
+        @test isnothing(integrator.cache.T_exp)
+        @test isnothing(integrator.cache.T_lim)
+        CTS.solve!(integrator)
+        @test integrator.u ≈ [1.0, 2.0] .* exp(-0.5) rtol = 1.0e-6
+    end
+
     @testset "Explicit-only SSPRK with a state that rejects scalar addition" begin
         # The `0` used in place of an implicit increment is a sentinel, not a
         # value to broadcast: states whose elements are vectors (e.g. a

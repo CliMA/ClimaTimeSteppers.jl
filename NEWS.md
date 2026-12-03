@@ -4,6 +4,9 @@ ClimaTimeSteppers.jl Release Notes
 main
 -------
 
+v1.1.0
+-------
+
 - ![][badge-✨feature/enhancement] Added operator splitting.
   An `OperatorSplitFunction` contains operators that advance the state one after another,
   and `LieTrotterGodunov` (first order) and `StrangMarchuk` (second order) advance them,

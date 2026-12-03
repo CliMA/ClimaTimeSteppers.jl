@@ -4,6 +4,9 @@ ClimaTimeSteppers.jl Release Notes
 main
 -------
 
+v1.1.0
+-------
+
 - ![][badge-✨feature/enhancement] Added operator splitting with `OperatorSplitFunction`,
   `LieTrotterGodunov` (first order) and `StrangMarchuk` (second order).
   Each operator has its own algorithm, and an operator is a `ClimaODEFunction`,

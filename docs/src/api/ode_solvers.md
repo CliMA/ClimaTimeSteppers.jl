@@ -35,6 +35,8 @@ use [`ClimaODEFunction`](@ref) for IMEX and Rosenbrock methods, or
 AbstractClimaODEFunction
 ClimaODEFunction
 ForwardEulerODEFunction
+StepFunction
+OperatorSplitFunction
 ```
 
 ## Integrator
@@ -180,6 +182,26 @@ TVDMISB
 WickerSkamarockRungeKutta
 WSRK2
 WSRK3
+```
+
+### Step-exchange (split-explicit)
+```@docs
+StepExchangeForcing
+ForwardEulerForcing
+HeunForcing
+```
+
+## Operator Splitting
+
+Methods that advance the operators of an [`OperatorSplitFunction`](@ref) one after
+another, each with its own algorithm. See the
+[operator splitting formulation](../algorithm_formulations/operator_splitting.md).
+
+```@docs
+OperatorSplittingAlgorithm
+LieTrotterGodunov
+StrangMarchuk
+DirectStep
 ```
 
 ## Rosenbrock Methods

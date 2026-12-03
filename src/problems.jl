@@ -43,8 +43,10 @@ tendency** (advanced by the inner solver) and `f2` is the **slow tendency**
 `fast`/`slow`.
 
 # Arguments
-- `f1`: fast tendency (typically an [`IncrementingODEFunction`](@ref)).
-- `f2`: slow tendency.
+- `f1`: fast tendency: an [`IncrementingODEFunction`](@ref) for the stage-exchange
+  methods, and a [`ClimaODEFunction`](@ref) or an [`OperatorSplitFunction`](@ref)
+  for the step-exchange methods.
+- `f2`: slow tendency: a [`ClimaODEFunction`](@ref) for the step-exchange methods.
 """
 struct SplitFunction{F1, F2}
     f1::F1

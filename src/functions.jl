@@ -1,5 +1,5 @@
 export AbstractClimaODEFunction
-export ClimaODEFunction, ForwardEulerODEFunction
+export ClimaODEFunction, ForwardEulerODEFunction, StepFunction, OperatorSplitFunction
 
 """
     AbstractClimaODEFunction
@@ -12,12 +12,13 @@ Subtypes:
 abstract type AbstractClimaODEFunction end
 
 """
-    ClimaODEFunction(; T_imp!, [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!])
-    ClimaODEFunction(; T_exp!, [T_lim!], [T_imp!], [lim!], [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!])
-    ClimaODEFunction(; T_exp_T_lim!, [T_imp!], [lim!], [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!])
+    ClimaODEFunction(; T_imp!, [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!], [initialize!])
+    ClimaODEFunction(; T_exp!, [T_lim!], [T_imp!], [lim!], [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!], [initialize!])
+    ClimaODEFunction(; T_exp_T_lim!, [T_imp!], [lim!], [dss!], [constrain_state!], [initialize_imp!], [cache!], [cache_imp!], [initialize!])
 
-Container for all tendency and auxiliary functions used by IMEX and Rosenbrock
-time-stepping algorithms. Tendencies set to `nothing` are skipped.
+Container for the tendency and auxiliary functions of the IMEX and Rosenbrock algorithms.
+
+Tendencies set to `nothing` are skipped.
 Without `T_exp!`, `T_lim!` and `T_exp_T_lim!`,
 `IMEXAlgorithm` allocates no explicit stage tendencies.
 
@@ -57,6 +58,11 @@ Without `T_exp!`, `T_lim!` and `T_exp_T_lim!`,
 - `cache!(u, p, t)`: update the parameter cache `p` to reflect state `u`; fired at
     points controlled by `update_cache` (defaults to every `EndOfStage`).
 - `cache_imp!(u, p, t)`: update cache components needed by `T_imp!` (defaults to `cache!`).
+- `initialize!(u, p, t)`: update the parameter cache `p` at the state that an integration of
+    the function starts from (defaults to `cache!`).
+    [`init`](@ref) calls it once,
+    and the step-exchange methods of [`Multirate`](@ref) call it at the start of each sub-cycle.
+    Unlike `initialize_imp!`, it runs once per integration, not once per implicit stage.
 
 **Update-signal handlers** (control when `cache!` / `constrain_state!` fire):
 - `update_cache::UpdateSignalHandler`: policy for `cache!` (default: `UpdateEvery(EndOfStage)`).
@@ -79,6 +85,7 @@ Use `UpdateEveryN(n, ...)` to skip every N-th call; see [`UpdateSignalHandler`](
 - `initialize_imp!`: implicit-stage initializer.
 - `cache!`: parameter cache updater.
 - `cache_imp!`: implicit-specific cache updater.
+- `initialize!`: cache updater at the start of an integration.
 - `update_cache`: signal-handler policy for `cache!`.
 - `update_constrain_state`: signal-handler policy for `constrain_state!`.
 - `HasLim` (type parameter): `true` when the limiter path should be used.
@@ -113,6 +120,7 @@ struct ClimaODEFunction{
     IS,
     C,
     CI,
+    IN,
     UC,
     UCS,
     HasLim,
@@ -131,6 +139,7 @@ struct ClimaODEFunction{
     initialize_imp!::IS
     cache!::C
     cache_imp!::CI
+    initialize!::IN
     update_cache::UC
     update_constrain_state::UCS
     function ClimaODEFunction(;
@@ -145,6 +154,7 @@ struct ClimaODEFunction{
         initialize_imp! = Returns(nothing),
         cache! = Returns(nothing),
         cache_imp! = cache!,
+        initialize! = cache!,
         update_cache::UpdateSignalHandler = UpdateEvery(EndOfStage),
         update_constrain_state::UpdateSignalHandler = UpdateEvery(EndOfStep),
     )
@@ -190,6 +200,7 @@ struct ClimaODEFunction{
             initialize_imp!,
             cache!,
             cache_imp!,
+            initialize!,
             update_cache,
             update_constrain_state,
         )
@@ -206,6 +217,7 @@ has_T_exp(f) = !isnothing(f.T_exp_T_lim!)
 has_T_exp(
     ::ClimaODEFunction{
         <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any,
+        <:Any,
         HasExp,
     },
 ) where {HasExp} = HasExp
@@ -214,7 +226,8 @@ has_T_exp(
 has_T_lim(f) = false
 has_T_lim(
     ::ClimaODEFunction{
-        <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, HasLim,
+        <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any,
+        HasLim,
     },
 ) where {HasLim} = HasLim
 
@@ -223,6 +236,7 @@ has_T_exp_T_lim(f) = !isnothing(f.T_exp_T_lim!)
 has_T_exp_T_lim(
     ::ClimaODEFunction{
         <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any,
+        <:Any,
         <:Any, HasExpLim,
     },
 ) where {HasExpLim} = HasExpLim
@@ -232,6 +246,7 @@ has_T_imp(f) = !isnothing(f.T_imp!)
 has_T_imp(
     ::ClimaODEFunction{
         <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any,
+        <:Any,
         <:Any, <:Any, HasImp,
     },
 ) where {HasImp} = HasImp
@@ -241,6 +256,7 @@ has_T_post_imp(f) = !isnothing(f.T_post_imp!)
 has_T_post_imp(
     ::ClimaODEFunction{
         <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any, <:Any,
+        <:Any,
         <:Any, <:Any, <:Any, HasPostImp,
     },
 ) where {HasPostImp} = HasPostImp
@@ -248,13 +264,151 @@ has_T_post_imp(
 """
     initialize_function!(f, u0, p, t0)
 
-Call the parameter-cache initializer for `f` at `(u0, p, t0)`. Called by
-[`init`](@ref) to set up the initial cache state. No-op for non-Clima
-functions.
+Call the parameter-cache initializer for `f` at the state `u0` that an integration starts from.
+
+[`init`](@ref) calls it,
+and so do the step-exchange methods of [`Multirate`](@ref) at the start of each sub-cycle.
+It does nothing for a function without an `initialize!`.
 """
 initialize_function!(f, u0, p, t0) = nothing
-initialize_function!(f::ClimaODEFunction, u0, p, t0) =
-    isnothing(f.cache!) || f.cache!(u0, p, t0)
+function initialize_function!(f::ClimaODEFunction, u0, p, t0)
+    isnothing(f.initialize!) || f.initialize!(u0, p, t0)
+    return nothing
+end
+
+"""
+    StepFunction(step!; cache!, initialize!, update_cache)
+
+State update that advances the state over a step, for use with [`DirectStep`](@ref).
+
+`step!(u, p, t, dt)` advances `u` in place from `t` to `t + dt`.
+The step `dt` is positive, and it is negative when the integration runs backward in time.
+A `StepFunction` is typically an operator of an [`OperatorSplitFunction`](@ref),
+where it represents a process with a solver of its own, such as a column physics update.
+
+# Keyword Arguments
+- `cache!(u, p, t)`: update of the parts of the parameter cache `p` that `step!` reads.
+  It runs before a step that starts from a state written by another operator,
+  and after each step according to `update_cache`.
+  By default, `Returns(nothing)`.
+- `initialize!(u, p, t)`: update of the parameter cache at the state that an integration
+  starts from.
+  By default, `cache!`.
+- `update_cache`: policy for the `cache!` call after each step.
+  By default, `UpdateEvery(EndOfStep)`.
+
+# Examples
+```julia
+import ClimaTimeSteppers as CTS
+
+decay!(u, p, t, dt) = (u .*= exp(-dt))
+f = CTS.StepFunction(decay!)
+```
+"""
+struct StepFunction{S, C, I, UC}
+    step!::S
+    cache!::C
+    initialize!::I
+    update_cache::UC
+end
+StepFunction(
+    step!;
+    cache! = Returns(nothing),
+    initialize! = cache!,
+    update_cache::UpdateSignalHandler = UpdateEvery(EndOfStep),
+) = StepFunction(step!, cache!, initialize!, update_cache)
+
+function initialize_function!(f::StepFunction, u0, p, t0)
+    f.initialize!(u0, p, t0)
+    return nothing
+end
+
+"""
+    OperatorSplitFunction(fs; dss!, constrain_state!, cache!, update_cache, update_constrain_state)
+
+Operators that advance the state one after another.
+
+The splitting method, [`LieTrotterGodunov`](@ref) or [`StrangMarchuk`](@ref),
+sets the order and the intervals of the operators.
+
+Each element of the tuple `fs` is paired by position with an element of the tuple of algorithms
+of the splitting method.
+An element may be a [`ClimaODEFunction`](@ref), a [`StepFunction`](@ref),
+a [`SplitFunction`](@ref) for [`Multirate`](@ref), or another `OperatorSplitFunction`.
+The keyword arguments are the hooks that run once at the end of each full step,
+after the last operator.
+
+# Keyword Arguments
+- `dss!(u, p, t)`: direct stiffness summation of the state.
+  By default, `Returns(nothing)`.
+- `constrain_state!(u, p, t)`: physical constraints on the state.
+  By default, `Returns(nothing)`.
+- `cache!(u, p, t)`: update of the parameter cache at the end of each step.
+  It must leave the cache consistent for the first operator of the next step.
+  By default, `nothing`, which selects the cache update of the first operator.
+  A first operator that is a `SplitFunction` has no cache update,
+  so the callbacks then need a `cache!` of the split.
+- `update_cache`: policy for `cache!`.
+  By default, `UpdateEvery(EndOfStep)`.
+- `update_constrain_state`: policy for `constrain_state!`.
+  By default, `UpdateEvery(EndOfStep)`.
+
+# Examples
+```julia
+import ClimaTimeSteppers as CTS
+
+f_physics = CTS.StepFunction(physics_step!)
+f = CTS.OperatorSplitFunction((f_dynamics, f_physics); cache!)
+```
+"""
+struct OperatorSplitFunction{FS <: Tuple, D, CS, C, UC, UCS}
+    fs::FS
+    dss!::D
+    constrain_state!::CS
+    cache!::C
+    update_cache::UC
+    update_constrain_state::UCS
+end
+function OperatorSplitFunction(
+    fs::Tuple;
+    dss! = Returns(nothing),
+    constrain_state! = Returns(nothing),
+    cache! = nothing,
+    update_cache::UpdateSignalHandler = UpdateEvery(EndOfStep),
+    update_constrain_state::UpdateSignalHandler = UpdateEvery(EndOfStep),
+)
+    isempty(fs) &&
+        throw(ArgumentError("An `OperatorSplitFunction` needs at least one operator"))
+    return OperatorSplitFunction(
+        fs, dss!, constrain_state!, cache!, update_cache, update_constrain_state,
+    )
+end
+
+function initialize_function!(f::SplitFunction, u0, p, t0)
+    initialize_function!(f.f2, u0, p, t0)
+    initialize_function!(f.f1, u0, p, t0)
+    return nothing
+end
+
+function initialize_function!(f::OperatorSplitFunction, u0, p, t0)
+    foreach(fi -> initialize_function!(fi, u0, p, t0), f.fs)
+    return nothing
+end
+
+"""
+    refresh_hook(f)
+
+Return the cache update that makes the parameter cache consistent before a step of `f`.
+
+The result is `nothing` when the algorithm of `f` updates the cache itself.
+For an [`OperatorSplitFunction`](@ref) without a `cache!`, the result is the cache update of its
+first operator.
+"""
+refresh_hook(f) = nothing
+refresh_hook(f::ClimaODEFunction) = f.cache!
+refresh_hook(f::StepFunction) = f.cache!
+refresh_hook(f::OperatorSplitFunction) =
+    isnothing(f.cache!) ? refresh_hook(first(f.fs)) : f.cache!
 
 """
     ForwardEulerODEFunction(f; jac_prototype, Wfact, tgrad)

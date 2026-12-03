@@ -39,7 +39,8 @@ ClimaTimeSteppers.jl provides the time integration layer for
 - **SSP methods**: Strong stability preserving methods with built-in limiter support
 - **Rosenbrock methods**: Linearly implicit — single linear solve per stage, no Newton iteration
 - **Low-storage Runge-Kutta**: 2N-storage explicit methods (only two state-sized arrays)
-- **Multirate methods**: MIS and Wicker-Skamarock schemes for separated timescales
+- **Multirate methods**: MIS, Wicker-Skamarock and step-exchange schemes for separated timescales
+- **Operator splitting**: Lie-Trotter-Godunov and Strang-Marchuk splitting, with an algorithm of its own for each operator
 - **Flexible Newton solver**: Krylov (GMRES), Jacobian-free Newton-Krylov (JFNK), configurable update strategies
 - **AD compatible**: Propagates dual numbers and works with automatic differentiation packages (e.g., [ForwardDiff.jl](https://github.com/JuliaDiff/ForwardDiff.jl)) for gradient-based calibration
 - **GPU ready**: Type-stable, allocation-free stepping kernels

@@ -22,8 +22,11 @@ minimizing the memory footprint.
   iterations with a single linear solve per stage.
 - **Low-storage Runge-Kutta**: Memory-efficient 2N-storage explicit methods
   requiring only two state-sized arrays.
-- **Multirate methods**: Multirate infinitesimal step (MIS) and
-  Wicker-Skamarock schemes for problems with separated timescales.
+- **Multirate methods**: Multirate infinitesimal step (MIS),
+  Wicker-Skamarock and step-exchange schemes for problems with separated
+  timescales.
+- **Operator splitting**: Lie-Trotter-Godunov and Strang-Marchuk splitting,
+  with an algorithm of its own for each operator.
 - **Flexible Newton solver**: Configurable Jacobian update strategies,
   Krylov methods (GMRES), Jacobian-free Newton-Krylov (JFNK), and
   adaptive forcing terms.
@@ -152,7 +155,7 @@ println("Final:         t = ", sol.t[end], ",  u = ", sol.u[end])
 
 | Section | Description |
 |---------|-------------|
-| [**Algorithm Formulations**](algorithm_formulations/ode_solvers.md) | Mathematical properties of IMEX ARK, SSPRK, Rosenbrock, LSRK, and multirate methods |
+| [**Algorithm Formulations**](algorithm_formulations/ode_solvers.md) | Mathematical properties of IMEX ARK, SSPRK, Rosenbrock, LSRK, and multirate methods, and of operator splitting |
 | [**Algorithm Properties**](algorithm_properties/stability.md) | Stability regions and convergence plots for all implemented schemes |
 | [**Tutorials**](tutorials/imex_diffusion.md) | [IMEX diffusion](tutorials/imex_diffusion.md), [automatic differentiation](tutorials/automatic_differentiation.md), and [spherical diffusion](tutorials/diffusion.md) (ClimaCore) |
 | [**API Reference**](api/ode_solvers.md) | Complete docstrings for all types and functions |

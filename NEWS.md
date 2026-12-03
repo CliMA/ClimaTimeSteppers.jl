@@ -4,6 +4,31 @@ ClimaTimeSteppers.jl Release Notes
 main
 -------
 
+- ![][badge-✨feature/enhancement] Added operator splitting.
+  An `OperatorSplitFunction` contains operators that advance the state one after another,
+  and `LieTrotterGodunov` (first order) and `StrangMarchuk` (second order) advance them,
+  each with its own algorithm.
+  - An operator is a `ClimaODEFunction`, a `StepFunction` with a state update
+    `step!(u, p, t, dt)` advanced by `DirectStep`, a `SplitFunction` for `Multirate`,
+    or a nested `OperatorSplitFunction`.
+  - The `dss!`, `constrain_state!` and `cache!` of the `OperatorSplitFunction` run once
+    at the end of each step.
+  - An operator after the first runs its cache update before its step.
+- ![][badge-✨feature/enhancement] Added two step-exchange outer methods for `Multirate`:
+  `ForwardEulerForcing` (first order) and `HeunForcing` (second order).
+  They evaluate the slow tendency only at whole-step states,
+  and keep it fixed while the fast system sub-cycles over the full step.
+  - The slow component is a `ClimaODEFunction` with explicit and limited tendencies only.
+    An implicit slow tendency is a separate operator of an `OperatorSplitFunction`.
+  - The fast component is a `ClimaODEFunction` with an inner algorithm such as an
+    `IMEXAlgorithm`, or an `OperatorSplitFunction` with an operator splitting method as the
+    inner algorithm, for state updates at every inner step.
+    Its single `ClimaODEFunction` operator receives the frozen forcing.
+- ![][badge-✨feature/enhancement] Added the keyword `initialize!` to `ClimaODEFunction`,
+  the cache update at the state that an integration starts from.
+  It defaults to `cache!`, which `init` called before.
+  The step-exchange methods call it at the start of each sub-cycle.
+
 v1.0.1
 -------
 

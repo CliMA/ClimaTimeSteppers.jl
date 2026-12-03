@@ -166,6 +166,49 @@ end
                     @test allocs == 0
                 end
             end
+
+            @testset "Operator splitting and step exchange: zero allocations" begin
+                imex_f = make_split_prob_for_alloc_test(FT).f
+                imex = CTS.IMEXAlgorithm(ARS343(), NewtonsMethod(; max_iters = 2))
+                step = CTS.StepFunction((u, p, t, dt) -> (u .*= 0.99; nothing))
+                slow = ClimaODEFunction(; T_exp! = (du, u, p, t) -> (du .= -0.1 .* u))
+                slow_implicit = ClimaODEFunction(; imex_f.T_imp!)
+                nested = CTS.OperatorSplitFunction((imex_f, step))
+                nested_alg = LieTrotterGodunov((imex, DirectStep()))
+                cases = Any[]
+                for Split in (LieTrotterGodunov, StrangMarchuk)
+                    push!(cases, (nested, Split((imex, DirectStep()))))
+                end
+                for forcing in (ForwardEulerForcing(), HeunForcing())
+                    push!(
+                        cases,
+                        (CTS.SplitFunction(imex_f, slow), Multirate(imex, forcing)),
+                    )
+                    push!(
+                        cases,
+                        (CTS.SplitFunction(nested, slow), Multirate(nested_alg, forcing)),
+                    )
+                    push!(
+                        cases,
+                        (
+                            CTS.OperatorSplitFunction((
+                                slow_implicit,
+                                CTS.SplitFunction(nested, slow),
+                            )),
+                            StrangMarchuk((imex, Multirate(nested_alg, forcing))),
+                        ),
+                    )
+                end
+                for (f, alg) in cases
+                    integrator = CTS.init(
+                        ODEProblem(f, ArrayType(ones(FT, 3)), (FT(0), FT(10)), nothing),
+                        alg;
+                        dt, fast_dt = dt / 4, save_everystep = false,
+                    )
+                    CTS.step!(integrator)
+                    @test (@allocated CTS.step!(integrator)) == 0
+                end
+            end
         end
     end
 

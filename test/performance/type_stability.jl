@@ -176,6 +176,32 @@ end
             )
             test_step_u_inferred(int)
         end
+
+        @testset "Operator splitting and step exchange" begin
+            explicit = ExplicitAlgorithm(RK4())
+            fast = ClimaODEFunction(; T_exp! = (du, u, p, t) -> (du .= -5.0 .* u))
+            slow = ClimaODEFunction(; T_exp! = (du, u, p, t) -> (du .= -0.5 .* u))
+            step = CTS.StepFunction((u, p, t, dt) -> (u .*= 0.99; nothing))
+            nested = CTS.OperatorSplitFunction((fast, step))
+            nested_alg = LieTrotterGodunov((explicit, DirectStep()))
+            cases = (
+                (nested, nested_alg),
+                (nested, StrangMarchuk((explicit, DirectStep()))),
+                (
+                    CTS.SplitFunction(nested, slow),
+                    Multirate(nested_alg, ForwardEulerForcing()),
+                ),
+                (
+                    CTS.OperatorSplitFunction((slow, CTS.SplitFunction(nested, slow))),
+                    StrangMarchuk((explicit, Multirate(nested_alg, HeunForcing()))),
+                ),
+            )
+            for (f, alg) in cases
+                prob = ODEProblem(f, ArrayType([1.0, 2.0, 3.0]), (0.0, 1.0), nothing)
+                int = CTS.init(prob, alg; dt = 0.1, fast_dt = 0.025, save_everystep = false)
+                test_step_u_inferred(int)
+            end
+        end
     end
 
     @testset "Float32 solver stepping (step_u! type stability)" begin

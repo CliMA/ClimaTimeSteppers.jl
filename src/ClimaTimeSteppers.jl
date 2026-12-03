@@ -209,6 +209,8 @@ include("solvers/lsrk.jl")
 include("solvers/mis.jl")
 include("solvers/wickerskamarock.jl")
 include("solvers/rosenbrock.jl")
+include("solvers/operator_splitting.jl")
+include("solvers/step_exchange.jl")
 
 include("Callbacks.jl")
 

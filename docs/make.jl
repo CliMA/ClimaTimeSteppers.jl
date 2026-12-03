@@ -59,6 +59,7 @@ pages = [
         "Rosenbrock Method" => "algorithm_formulations/rosenbrock.md",
         "Low-Storage RK" => "algorithm_formulations/lsrk.md",
         "Multirate RK" => "algorithm_formulations/mrrk.md",
+        "Operator Splitting" => "algorithm_formulations/operator_splitting.md",
     ],
     "Algorithm Properties" => [
         "Stability" => "algorithm_properties/stability.md",

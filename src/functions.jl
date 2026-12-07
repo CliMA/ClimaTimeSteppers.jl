@@ -259,8 +259,9 @@ initialize_function!(f::ClimaODEFunction, u0, p, t0) =
 """
     ForwardEulerODEFunction(f; jac_prototype, Wfact, tgrad)
 
-An ODE function whose call signature is `f(un, u, p, t, dt)`, computing a
-forward-Euler-style update `un .= u .+ dt * tendency(u, p, t)`.
+ODE function that computes a forward Euler step of the state.
+
+It is called as `f(un, u, p, t, dt)` and computes `un .= u .+ dt * tendency(u, p, t)`.
 
 # Arguments
 - `f`: callable with signature `f(un, u, p, t, dt)`
@@ -283,8 +284,9 @@ ForwardEulerODEFunction(f; jac_prototype = nothing, Wfact = nothing, tgrad = not
 """
     OffsetODEFunction(f, α, β, γ, x)
 
-Internal wrapper used by multirate methods. Evaluate `f` with a time offset
-and add a constant forcing term:
+Evaluate `f` at an offset time and add a constant forcing.
+
+Multirate methods use this internal wrapper to compute
 
 ```math
 f(u, p, \\alpha + \\beta t) + \\gamma \\cdot x

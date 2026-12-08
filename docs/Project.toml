@@ -21,3 +21,4 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 
 [compat]
 ClimaCore = "0.15, 0.16, 1"
+DocumenterMermaid = "0.2.1"

@@ -105,3 +105,98 @@ This is a special case of MIS with $\alpha = \gamma = 0$ and a strictly lower-tr
 |:---|:---|:---|:---|
 | `WSRK2` | 2 | 2 | [WS1998](@cite), $c = (0, 1/2)$ |
 | `WSRK3` | 3 | 2 (3 for linear problems) | [WS2002](@cite), $c = (0, 1/3, 1/2)$ |
+
+## Step-exchange (split-explicit) methods
+
+The methods above are stage-exchange methods: they evaluate the slow tendency $f_S$ again at every outer stage.
+A step-exchange method evaluates $f_S$ only at whole-step states and keeps the result fixed, as the frozen slow forcing, while the fast system sub-cycles over the full step.
+Atmospheric dynamical cores use this split-explicit composition, with the expensive physics in the slow tendency and the acoustic and gravity waves in the fast tendency.
+
+Two step-exchange outer methods are provided:
+
+| Algorithm | Slow evaluations per step | Order |
+|:---|:---|:---|
+| `ForwardEulerForcing` | 1 | 1 |
+| `HeunForcing` | 2 | 2 |
+
+`ForwardEulerForcing` freezes $f_S$ at the step start state and sub-cycles the fast system once over $\Delta t$.
+`HeunForcing` freezes $f_S$ at the step start state, sub-cycles to a predicted end state, evaluates $f_S$ again at the predicted end state, averages the two evaluations, and sub-cycles again from the step start state with the averaged forcing.
+
+With $\Phi^{\Delta t}[f]$ the sub-cycle of the fast system with tendency $f$ over the step $\Delta t$, `ForwardEulerForcing` is
+```math
+u^{n+1} = \Phi^{\Delta t}\big[f_F + G\big](u^n)\,, \qquad G = f_S(u^n)\,,
+```
+and `HeunForcing` is
+```math
+\begin{aligned}
+G_1 &= f_S(u^n)\,, \qquad G_2 = f_S\Big(\Phi^{\Delta t}\big[f_F + G_1\big](u^n)\Big)\,,\\
+u^{n+1} &= \Phi^{\Delta t}\big[f_F + \tfrac{1}{2}(G_1 + G_2)\big](u^n)\,.
+\end{aligned}
+```
+Without a fast tendency, the two methods are the forward Euler method and Heun's method for $f_S$, which gives them their names.
+
+The slow component `f2` of the `SplitFunction` is a `ClimaODEFunction` with explicit and limited tendencies only.
+They fill the frozen slow forcing pair `G`, `G_lim`, and the `cache!` of `f2` runs at the state before each evaluation.
+The fast component `f1` is a `ClimaODEFunction`, so the inner algorithm can be an `IMEXAlgorithm`.
+The fast sub-cycle adds `G` to the explicit tendency and `G_lim` to the limited tendency of `f1`.
+The caller passes the length of the inner step as `fast_dt`, and the final inner step is shortened to end at the step end.
+For a reversed time span, the sub-cycle runs backward with steps of length `fast_dt`.
+
+### Cache updates
+
+The fast component `f1` has three cache updates with distinct roles:
+
+- `cache_imp!` updates the cache inside the sub-cycle, as both cache updates of the inner integrator.
+- `initialize!` runs at `init` and at the start of each sub-cycle, at the step start state, after the slow forcing is evaluated.
+  It defaults to `cache!`.
+  A quantity of the start state that the fast tendency reads, for example a reference field that it subtracts, is computed here.
+  Cache quantities that `cache_imp!` does not compute keep the values of the last update before the sub-cycle, so `initialize!` must compute those that the fast tendency reads.
+- `cache!` runs at the end of each step, at the step result, after `constrain_state!` of `f1`.
+
+`HeunForcing` evaluates the slow forcing at the predicted end state between its two sub-cycles.
+The `initialize!` of the second sub-cycle therefore restores the cache at the step start state.
+
+### Implicit slow tendency
+
+A stiff slow tendency, which a frozen forcing cannot integrate stably and which the sub-cycle need not solve at every inner step, is solved as a separate operator of an [`OperatorSplitFunction`](operator_splitting.md).
+The first-order arrangement is
+```julia
+f = CTS.OperatorSplitFunction((f_slow_implicit, CTS.SplitFunction(f_fast, f_slow)); cache!)
+alg = LieTrotterGodunov((IMEXAlgorithm(ARS343(), newton), Multirate(inner, ForwardEulerForcing())))
+```
+and the second-order arrangement solves the implicit slow tendency over half a step before and after the sub-cycles:
+```julia
+alg = StrangMarchuk((IMEXAlgorithm(ARS343(), newton), Multirate(inner, HeunForcing())))
+```
+The implicit slow operator has an algorithm of its own, which need not be the inner algorithm.
+
+### State updates in the sub-cycle
+
+A process with a solver of its own that must act at every inner step, such as a fast microphysics update, is an operator of a split in the fast component:
+```julia
+f_fast = CTS.OperatorSplitFunction((f_acoustic, CTS.StepFunction(fast_update!)))
+alg = Multirate(LieTrotterGodunov((IMEXAlgorithm(ARS232(), newton), DirectStep())), HeunForcing())
+```
+The frozen forcing is added to the single `ClimaODEFunction` operator of the split, and the other operators are advanced as they are.
+Each inner step advances the operators of the split one after another over the inner step, and `HeunForcing` runs the updates in both sub-cycles.
+The updates of the first sub-cycle enter only the predicted end state.
+The update in this example has no `cache!` of its own, because it reads only quantities that `cache_imp!` of `f_acoustic` computes, and the inner step of `f_acoustic` ends with `cache_imp!`.
+The section on cache updates of the [operator splitting page](operator_splitting.md) describes when an operator can rely on the cache update of the operator before it.
+The update must be bounded on its own, because no `lim!` runs between the update and the next inner step.
+It must also preserve the continuity of the state, unless the fast `OperatorSplitFunction` has a `dss!`, which then runs after the last operator of each inner step.
+The `constrain_state!` of the fast `OperatorSplitFunction` runs at the end of each step.
+Its `ClimaODEFunction` operator must have no `constrain_state!` of its own, and the setup raises an error if it has one.
+
+### Choosing a family
+
+The two families differ in the states at which the fast and slow components exchange information.
+A stage-exchange method evaluates the slow tendency at intermediate stage states and integrates the fast system over partial stage intervals.
+A step-exchange method evaluates the slow tendency only at whole-step states, and the order of the outer method sets the number of evaluations.
+`HeunForcing` reaches second order with two evaluations per step, as the stage-exchange method `WSRK2` does.
+Choose stage exchange when the accuracy of the fast and slow components is coupled through the stages.
+Choose step exchange when the slow tendency is expensive, or when stiff slow terms are to be solved once per step, as a separate operator, instead of at every inner step.
+
+### Relation to the literature
+
+The stage-exchange family is the multirate infinitesimal step formulation.
+A tableau-based implicit-explicit multirate method also exists (IMEX-MRI-GARK, [Chinomona2021](@cite)), and ClimaTimeSteppers does not implement it.

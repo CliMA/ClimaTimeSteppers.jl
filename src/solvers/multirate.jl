@@ -4,28 +4,45 @@ export Multirate
 """
     Multirate(fast, slow)
 
-A multirate Runge-Kutta scheme that pairs a slow (outer) algorithm with a
-fast (inner) algorithm. The problem must be a [`SplitODEProblem`](@ref) where
-`f1` is the fast tendency and `f2` is the slow tendency.
+Multirate Runge-Kutta method that pairs a slow outer algorithm with a fast inner algorithm.
+
+The problem must be a [`SplitODEProblem`](@ref),
+where `f1` is the fast tendency and `f2` is the slow tendency.
+Pass the inner step length as `fast_dt` to [`init`](@ref) or [`solve`](@ref).
+The documentation page on multirate methods describes both families of outer methods.
+
+For the stage-exchange methods, `f1` is an [`IncrementingODEFunction`](@ref).
+
+For the step-exchange methods, `f2` is a `ClimaODEFunction` with explicit and limited
+tendencies only.
+`f1` is a `ClimaODEFunction` with an inner algorithm such as an `IMEXAlgorithm`,
+or an [`OperatorSplitFunction`](@ref) with an operator splitting method as the inner algorithm.
+In an `OperatorSplitFunction`, the single `ClimaODEFunction` operator receives the slow forcing.
 
 # Arguments
-- `fast`: inner algorithm (e.g. `LSRK54CarpenterKennedy()`)
-- `slow`: outer algorithm — must be one of:
-  - [`LowStorageRungeKutta2N`](@ref)
-  - [`MultirateInfinitesimalStep`](@ref)
-  - [`WickerSkamarockRungeKutta`](@ref)
+- `fast`: inner algorithm, for example `LSRK54CarpenterKennedy()`.
+- `slow`: outer algorithm, one of:
+  - [`LowStorageRungeKutta2N`](@ref) (stage-exchange).
+  - [`MultirateInfinitesimalStep`](@ref) (stage-exchange).
+  - [`WickerSkamarockRungeKutta`](@ref) (stage-exchange).
+  - [`ForwardEulerForcing`](@ref) (step-exchange).
+  - [`HeunForcing`](@ref) (step-exchange).
 
-Pass `fast_dt` as a keyword argument to [`init`](@ref) or [`solve`](@ref)
-to set the inner timestep.
-
-# Example
+# Examples
 ```julia
 using ClimaTimeSteppers
 import ClimaTimeSteppers as CTS
 
+# Stage-exchange: slow tendency re-evaluated at every outer stage.
 prob = CTS.SplitODEProblem(f_fast, f_slow, u0, tspan, p)
 alg  = Multirate(LSRK54CarpenterKennedy(), MIS3C())
 sol  = CTS.solve(prob, alg; dt = 0.1, fast_dt = 0.01)
+
+# Step-exchange: `f_fast` and `f_slow` are `ClimaODEFunction`s, and the inner
+# sub-cycle is implicit-explicit.
+prob = CTS.SplitODEProblem(f_fast, f_slow, u0, tspan, p)
+alg  = Multirate(IMEXAlgorithm(ARS343(), NewtonsMethod()), HeunForcing())
+sol  = CTS.solve(prob, alg; dt = 0.1, fast_dt = 0.1 / 4)
 ```
 """
 struct Multirate{F, S} <: TimeSteppingAlgorithm
@@ -42,9 +59,9 @@ Pre-allocated workspace for a [`Multirate`](@ref) method.
 # Fields
 - `outercache`: cache for the slow (outer) algorithm `alg.slow`, advancing the
   slow tendency `f2`.
-- `innerinteg`: a full sub-integrator for the fast (inner) algorithm `alg.fast`,
-  advancing the fast tendency `f1` (wrapped in an [`OffsetODEFunction`](@ref)
-  carrying the slow forcing) over the inner timestep `fast_dt`.
+- `innerinteg`: a full sub-integrator for the fast (inner) algorithm `alg.fast`.
+  It advances the fast tendency `f1`, wrapped in a function that adds the slow forcing,
+  over the inner timestep `fast_dt`.
 """
 struct MultirateCache{OC, II}
     outercache::OC

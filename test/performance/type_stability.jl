@@ -13,6 +13,7 @@ import ClimaTimeSteppers as CTS
 import ClimaTimeSteppers: ODEProblem, ODEFunction, IncrementingODEFunction, SplitODEProblem
 using ClimaTimeSteppers: SparseCoeffs, fused_increment, SparseContainer
 using ClimaComms
+using ClimaUtilities.TimeManager: ITime
 
 @static isdefined(ClimaComms, :device_type) && ClimaComms.@import_required_backends
 const device = ClimaComms.device()
@@ -174,6 +175,33 @@ end
                 fast_dt = 0.01,
                 save_everystep = false,
             )
+            test_step_u_inferred(int)
+        end
+
+        @testset "Operator splitting and step exchange" begin
+            explicit = ExplicitAlgorithm(RK4())
+            fast = ClimaODEFunction(; T_exp! = (du, u, p, t) -> (du .= -5.0 .* u))
+            slow = ClimaODEFunction(; T_exp! = (du, u, p, t) -> (du .= -0.5 .* u))
+            step = CTS.StepFunction((u, p, t, dt) -> (u .*= 0.99; nothing))
+            nested = CTS.OperatorSplitFunction((fast, step))
+            nested_alg = LieTrotterGodunov((explicit, DirectStep()))
+            nested_slow = CTS.SplitFunction(nested, slow)
+            outer_split = CTS.OperatorSplitFunction((slow, nested_slow))
+            heun_multirate = Multirate(nested_alg, HeunForcing())
+            cases = (
+                (nested, nested_alg),
+                (nested, StrangMarchuk((explicit, DirectStep()))),
+                (nested_slow, Multirate(nested_alg, ForwardEulerForcing())),
+                (outer_split, StrangMarchuk((explicit, heun_multirate))),
+            )
+            make_u0() = ArrayType([1.0, 2.0, 3.0])
+            for (f, alg) in cases
+                prob = ODEProblem(f, make_u0(), (0.0, 1.0), nothing)
+                int = CTS.init(prob, alg; dt = 0.1, fast_dt = 0.025, save_everystep = false)
+                test_step_u_inferred(int)
+            end
+            prob = ODEProblem(nested, make_u0(), (ITime(0), ITime(100)), nothing)
+            int = CTS.init(prob, StrangMarchuk((explicit, DirectStep())); dt = ITime(5))
             test_step_u_inferred(int)
         end
     end

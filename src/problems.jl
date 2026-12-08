@@ -43,8 +43,10 @@ tendency** (advanced by the inner solver) and `f2` is the **slow tendency**
 `fast`/`slow`.
 
 # Arguments
-- `f1`: fast tendency (typically an [`IncrementingODEFunction`](@ref)).
-- `f2`: slow tendency.
+- `f1`: fast tendency: an [`IncrementingODEFunction`](@ref) for the stage-exchange
+  methods, and a [`ClimaODEFunction`](@ref) or an [`OperatorSplitFunction`](@ref)
+  for the step-exchange methods.
+- `f2`: slow tendency: a [`ClimaODEFunction`](@ref) for the step-exchange methods.
 """
 struct SplitFunction{F1, F2}
     f1::F1
@@ -63,8 +65,9 @@ SplitODEProblem(f1, f2, u0, tspan, p) = ODEProblem(SplitFunction(f1, f2), u0, ts
 """
     IncrementingODEFunction{true}(f)
 
-An ODE function that supports the incrementing call form
-`f(du, u, p, t, α=true, β=false)`, which computes `du .= α .* f(u,p,t) .+ β .* du`.
+ODE function that supports the incrementing call form `f(du, u, p, t, α=true, β=false)`.
+
+The call computes `du .= α .* f(u,p,t) .+ β .* du`.
 
 Required by [`LowStorageRungeKutta2N`](@ref) methods.
 
@@ -87,8 +90,9 @@ end
 """
     ODEFunction(f; jac_prototype, Wfact, tgrad)
 
-An ODE function wrapper that optionally carries Jacobian information for
-implicit solvers. Used as the `T_imp!` field of [`ClimaODEFunction`](@ref).
+ODE function wrapper that optionally carries Jacobian information for implicit solvers.
+
+It is used as the `T_imp!` field of [`ClimaODEFunction`](@ref).
 
 # Arguments
 - `f`: callable with standard ODE signature `f(du, u, p, t)`
@@ -137,9 +141,10 @@ end
 """
     (sol::ODESolution)(t)
 
-Return the saved state nearest to time `t`. This is **not** an interpolation;
-it returns `sol.u[i]` where `i = argmin(|sol.t .- t|)`. Only use this for
-quick lookups when saved time points are dense enough for your purpose.
+Return the saved state nearest to time `t`.
+
+The result is `sol.u[i]` with `i = argmin(|sol.t .- t|)`, not an interpolation.
+Use it only when the saved times are dense enough for the purpose.
 """
 function (sol::ODESolution)(t)
     isempty(sol.t) && error("ODESolution has no saved states to look up")

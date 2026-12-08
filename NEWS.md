@@ -4,6 +4,23 @@ ClimaTimeSteppers.jl Release Notes
 main
 -------
 
+v1.1.0
+-------
+
+- ![][badge-✨feature/enhancement] Added operator splitting with `OperatorSplitFunction`,
+  `LieTrotterGodunov` (first order) and `StrangMarchuk` (second order).
+  Each operator has its own algorithm, and an operator is a `ClimaODEFunction`,
+  a `StepFunction` advanced by `DirectStep`, a `SplitFunction` for `Multirate`,
+  or a nested `OperatorSplitFunction`.
+- ![][badge-✨feature/enhancement] Added the step-exchange outer methods
+  `ForwardEulerForcing` (first order) and `HeunForcing` (second order) for `Multirate`.
+  They hold the slow tendency fixed while the fast system sub-cycles over the step.
+- ![][badge-✨feature/enhancement] Added the keyword `initialize!` to `ClimaODEFunction`,
+  the cache update at the state that an integration starts from.
+  It defaults to `cache!`, so `init` behaves as before.
+- ![][badge-🚀performance] `IMEXAlgorithm` allocates no explicit stage tendencies
+  for a function without an explicit tendency.
+
 v1.0.1
 -------
 

@@ -8,6 +8,7 @@ its inner integrator with saving disabled so its substeps do not allocate.
 =#
 using ClimaTimeSteppers, LinearAlgebra, Test
 using ClimaComms
+using ClimaUtilities.TimeManager: ITime
 import ClimaTimeSteppers as CTS
 import ClimaTimeSteppers: ODEProblem, ODEFunction, IncrementingODEFunction, SplitODEProblem
 
@@ -165,6 +166,42 @@ end
                     allocs = test_step_allocations(alg, prob, 0.1)
                     @test allocs == 0
                 end
+            end
+
+            @testset "Operator splitting and step exchange: zero allocations" begin
+                imex_f = make_split_prob_for_alloc_test(FT).f
+                imex = CTS.IMEXAlgorithm(ARS343(), NewtonsMethod(; max_iters = 2))
+                step = CTS.StepFunction((u, p, t, dt) -> (u .*= 0.99; nothing))
+                slow = ClimaODEFunction(; T_exp! = (du, u, p, t) -> (du .= -0.1 .* u))
+                slow_implicit = ClimaODEFunction(; imex_f.T_imp!)
+                nested = CTS.OperatorSplitFunction((imex_f, step))
+                nested_alg = LieTrotterGodunov((imex, DirectStep()))
+                cases = Any[]
+                for Split in (LieTrotterGodunov, StrangMarchuk)
+                    push!(cases, (nested, Split((imex, DirectStep()))))
+                end
+                imex_slow = CTS.SplitFunction(imex_f, slow)
+                nested_slow = CTS.SplitFunction(nested, slow)
+                outer_split = CTS.OperatorSplitFunction((slow_implicit, nested_slow))
+                for forcing in (ForwardEulerForcing(), HeunForcing())
+                    nested_multirate = Multirate(nested_alg, forcing)
+                    push!(cases, (imex_slow, Multirate(imex, forcing)))
+                    push!(cases, (nested_slow, nested_multirate))
+                    push!(cases, (outer_split, StrangMarchuk((imex, nested_multirate))))
+                end
+                make_u0() = ArrayType(ones(FT, 3))
+                for (f, alg) in cases
+                    prob = ODEProblem(f, make_u0(), (FT(0), FT(10)), nothing)
+                    integrator =
+                        CTS.init(prob, alg; dt, fast_dt = dt / 4, save_everystep = false)
+                    CTS.step!(integrator)
+                    @test (@allocated CTS.step!(integrator)) == 0
+                end
+                prob = ODEProblem(nested, make_u0(), (ITime(0), ITime(100)), nothing)
+                alg = StrangMarchuk((imex, DirectStep()))
+                integrator = CTS.init(prob, alg; dt = ITime(5), save_everystep = false)
+                CTS.step!(integrator)
+                @test (@allocated CTS.step!(integrator)) == 0
             end
         end
     end

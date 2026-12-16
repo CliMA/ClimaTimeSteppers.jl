@@ -81,9 +81,8 @@ function step_u!(integrator, cache::IMEXARKCache)
 
     t_final = t + dt
 
-    inc_exp = has_T_exp(f) ? fused_raw_increment(dt, b_exp, T_exp, v_s) : NullBroadcasted()
-    inc_imp =
-        !has_T_imp(f) ? NullBroadcasted() : fused_raw_increment(dt, b_imp, T_imp, v_s)
+    inc_exp = has_T_exp(f) ? fused_raw_increment(dt, b_exp, T_exp, v_s) : nothing
+    inc_imp = has_T_imp(f) ? fused_raw_increment(dt, b_imp, T_imp, v_s) : nothing
 
     if has_T_lim(f)
         assign_fused_increment!(temp, u, dt, b_exp, T_lim, v_s)
@@ -156,9 +155,8 @@ tendencies that the tableau gives.
     t_exp,
     v_i::Val{i},
 ) where {i}
-    inc_exp = has_T_exp(f) ? fused_raw_increment(dt, a_exp, T_exp, v_i) : NullBroadcasted()
-    inc_imp =
-        !has_T_imp(f) ? NullBroadcasted() : fused_raw_increment(dt, a_imp, T_imp, v_i)
+    inc_exp = has_T_exp(f) ? fused_raw_increment(dt, a_exp, T_exp, v_i) : nothing
+    inc_imp = has_T_imp(f) ? fused_raw_increment(dt, a_imp, T_imp, v_i) : nothing
 
     if has_T_lim(f)
         assign_fused_increment!(U, u, dt, a_exp, T_lim, v_i)

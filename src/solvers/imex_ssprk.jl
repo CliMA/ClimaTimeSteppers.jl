@@ -104,7 +104,7 @@ function step_u!(integrator, cache::IMEXSSPRKCache)
 
     t_final = t + dt
 
-    inc_imp_final = !has_T_imp(f) ? 0 : fused_raw_increment(dt, b_imp, T_imp, v_s)
+    inc_imp_final = has_T_imp(f) ? fused_raw_increment(dt, b_imp, T_imp, v_s) : nothing
 
     s = val_to_int(v_s)
     if !iszero(β[s])
@@ -116,13 +116,13 @@ function step_u!(integrator, cache::IMEXSSPRKCache)
         if has_T_exp(f)
             @. U_exp += dt * T_exp
         end
-        if inc_imp_final !== 0
+        if !isnothing(inc_imp_final)
             @. u = (1 - β[s]) * u + β[s] * U_exp + inc_imp_final
         else
             @. u = (1 - β[s]) * u + β[s] * U_exp
         end
     else
-        if inc_imp_final !== 0
+        if !isnothing(inc_imp_final)
             @. u += inc_imp_final
         end
     end
@@ -163,8 +163,8 @@ end
         @. U_exp = (1 - β[i - 1]) * u + β[i - 1] * U_exp
     end
 
-    inc_imp = !has_T_imp(f) ? 0 : fused_raw_increment(dt, a_imp, T_imp, v_i)
-    if inc_imp !== 0
+    inc_imp = has_T_imp(f) ? fused_raw_increment(dt, a_imp, T_imp, v_i) : nothing
+    if !isnothing(inc_imp)
         @. U = U_exp + inc_imp
     else
         @. U = U_exp

@@ -38,7 +38,6 @@ module ClimaTimeSteppers
 using LinearAlgebra
 using LinearOperators
 using StaticArrays
-using NullBroadcasts: NullBroadcasted
 import ClimaComms
 using NVTX
 

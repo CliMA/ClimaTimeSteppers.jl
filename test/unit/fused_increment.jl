@@ -6,9 +6,9 @@ using ClimaTimeSteppers:
     fused_increment,
     fused_increment!,
     assign_fused_increment!,
+    assign_with_increments!,
     fused_raw_increment,
     zero_coeff
-using NullBroadcasts: NullBroadcasted
 using Random
 
 mat(args...) = materialize(args...)
@@ -67,7 +67,10 @@ import Random
     dt = 0.5
     # edge case: zero coeffs
     @test mat(fused_increment(u, dt, sc, tend, Val(3))) == u
-    @test fused_increment!(u, dt, sc, tend, Val(3)) == nothing
+    @test isnothing(fused_increment!(u, dt, sc, tend, Val(3)))
+    U_zero = zero(u)
+    assign_fused_increment!(U_zero, u, dt, sc, tend, Val(3))
+    @test U_zero == u
 
     FT = Float64
     u = FT[1, 2, 3]
@@ -123,7 +126,10 @@ end
     dt = 0.5
     # Edge case (zero coeffs)
     @test mat(fused_increment(u, dt, sc, tend, Val(1))) == u
-    @test fused_increment!(u, dt, sc, tend, Val(1)) == nothing
+    @test isnothing(fused_increment!(u, dt, sc, tend, Val(1)))
+    U_zero = zero(u)
+    assign_fused_increment!(U_zero, u, dt, sc, tend, Val(1))
+    @test U_zero == u
 
     FT = Float64
     u = FT[1, 2, 3]
@@ -185,7 +191,7 @@ end
     coeffs .= 0
     sc = SparseCoeffs(coeffs)
     dt = 0.5
-    @test fused_raw_increment(dt, sc, tend, Val(1)) === NullBroadcasted()
+    @test isnothing(fused_raw_increment(dt, sc, tend, Val(1)))
 
     coeffs .= 1
     coeffs[2] = 0
@@ -210,7 +216,7 @@ end
     coeffs .= 0
     sc = SparseCoeffs(coeffs)
     dt = 0.5
-    @test fused_raw_increment(dt, sc, tend, Val(1)) === NullBroadcasted()
+    @test isnothing(fused_raw_increment(dt, sc, tend, Val(1)))
 
     coeffs .= 1
     coeffs[3, 2] = 0
@@ -255,4 +261,25 @@ end
     sc1 = SparseCoeffs(ones(FT, 3))
     bc2 = fused_raw_increment(dt, sc1, tend, Val(2))
     @test mat(bc2) ≈ @. 0.5 * 1 * tend[1] + 0.5 * 1 * tend[2]
+end
+
+@testset "assign_with_increments!" begin
+    FT = Float64
+    base = FT[1, 2, 3]
+    tend = (FT[4, 5, 6], FT[7, 8, 9])
+    inc_exp = broadcasted(*, 0.5, tend[1])
+    inc_imp = broadcasted(*, 0.25, tend[2])
+    U = zero(base)
+
+    assign_with_increments!(U, base, nothing, nothing)
+    @test U == base
+
+    assign_with_increments!(U, base, nothing, inc_imp)
+    @test U ≈ @. base + 0.25 * tend[2]
+
+    assign_with_increments!(U, base, inc_exp, nothing)
+    @test U ≈ @. base + 0.5 * tend[1]
+
+    assign_with_increments!(U, base, inc_exp, inc_imp)
+    @test U ≈ @. base + 0.5 * tend[1] + 0.25 * tend[2]
 end

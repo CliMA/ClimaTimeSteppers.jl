@@ -4,6 +4,9 @@ ClimaTimeSteppers.jl Release Notes
 main
 -------
 
+v1.2.0
+-------
+
 - ![][badge-✨feature/enhancement] Added the IMEX ARK algorithm `HOMMEM2b`, the method M2b of
   Guba et al. (2020), a second-order method with 6 explicit and 5 implicit stages.
 

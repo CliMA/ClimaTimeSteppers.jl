@@ -290,6 +290,7 @@ The following is a selection of IMEX ARK and IMEX SSPRK tableaus implemented in 
 | | `ARK548L2SA2` | 5 | 8 | 7 | ✓ | [KC2019](@cite) |
 | | `DBM453` | 3 | 5 | 4 | ✓ | [VSRUW2019](@cite) |
 | | `HOMMEM1` | 2 | 6 | 5 | ✓ | [GTBBS2020](@cite) |
+| | `HOMMEM2b` | 2 | 6 | 5 | ✓ | [GTBBS2020](@cite) |
 | | `IMKG232a` | 2 | 3 | 2 | | [SVTG2019](@cite) |
 | | `IMKG232b` | 2 | 3 | 2 | | [SVTG2019](@cite) |
 | | `IMKG242a` | 2 | 4 | 2 | | [SVTG2019](@cite) |

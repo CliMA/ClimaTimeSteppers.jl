@@ -194,8 +194,10 @@ steps:
     steps:
 
       - label: "GPU: runtests"
-        command: "julia --project=test/ --check-bounds=yes test/runtests.jl CuArray"
+        command: "julia --project=test/ --check-bounds=yes test/runtests.jl"
         artifact_paths: "output/*"
+        env:
+          CLIMACOMMS_DEVICE: "CUDA"
         agents:
           slurm_gpus: 1
 

@@ -13,6 +13,8 @@ import ClimaComms
 import Krylov
 using ClimaCore: Geometry, Domains, Meshes, Spaces, Fields
 
+@static isdefined(ClimaComms, :device_type) && ClimaComms.@import_required_backends
+
 FT = Float64
 domain = Domains.IntervalDomain(
     Geometry.ZPoint{FT}(0),

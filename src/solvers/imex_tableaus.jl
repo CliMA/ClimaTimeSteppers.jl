@@ -3,7 +3,7 @@ export ARS111, ARS121, ARS122, ARS233, ARS232, ARS222, ARS343, ARS443
 export IMKG232a, IMKG232b, IMKG242a, IMKG242b, IMKG243a, IMKG252a, IMKG252b
 export IMKG253a, IMKG253b, IMKG254a, IMKG254b, IMKG254c, IMKG342a, IMKG343a
 export SSP222, SSP322, SSP332, SSP333, SSP433
-export DBM453, HOMMEM1, ARK2GKC, ARK437L2SA1, ARK548L2SA2
+export DBM453, HOMMEM1, HOMMEM2b, ARK2GKC, ARK437L2SA1, ARK548L2SA2
 
 abstract type IMEXARKAlgorithmName <: AbstractAlgorithmName end
 
@@ -837,8 +837,11 @@ end
 """
     HOMMEM1
 
-An IMEX ARK algorithm from [GTBBS2020](@cite), section 4.1, with 5 implicit
-stages, 6 explicit stages, and 2nd order accuracy.
+The IMEX ARK algorithm M1 of [GTBBS2020](@cite), section 4.1.
+
+It is second order, with 6 explicit stages and 5 implicit stages.
+[`HOMMEM2b`](@ref) has the same order and number of stages,
+damps vertical acoustic waves more strongly, and is stable at longer timesteps.
 """
 struct HOMMEM1 <: IMEXARKAlgorithmName end
 function IMEXTableau(::HOMMEM1)
@@ -861,6 +864,50 @@ function IMEXTableau(::HOMMEM1)
                 0 0 0 1/3 0 0
                 0 0 0 0 1/2 0
                 5/18 5/18 0 0 0 8/18
+            ]
+        )
+    )
+end
+
+"""
+    HOMMEM2b
+
+The IMEX ARK algorithm M2b of [GTBBS2020](@cite), section 4.3 and Table 1.
+
+It is second order, with 6 explicit stages and 5 implicit stages.
+It differs from [`HOMMEM1`](@ref) in its explicit tableau and its last implicit stage,
+with two effects:
+
+- It damps vertical acoustic waves with periods shorter than the timestep more strongly.
+  In the limit of a very short period, one timestep removes these waves,
+  while `HOMMEM1` keeps 5/8 of their amplitude.
+  The paper names stronger damping as the probable reason that M2b is more stable than M2c,
+  a method with the same explicit tableau (section 4.3.3).
+- It is stable at longer timesteps.
+  For a horizontal grid spacing of 3 km, the analysis of the paper (Figure 6) shows waves
+  that grow by more than ``10^{-6}`` per timestep from about 7 s, against 3 s for `HOMMEM1`.
+"""
+struct HOMMEM2b <: IMEXARKAlgorithmName end
+function IMEXTableau(::HOMMEM2b)
+    IMEXTableau(;
+        a_exp = @SArray(
+            [
+                0 0 0 0 0 0
+                1/4 0 0 0 0 0
+                0 1/6 0 0 0 0
+                0 0 3/8 0 0 0
+                0 0 0 1/2 0 0
+                0 0 0 0 1 0
+            ]
+        ),
+        a_imp = @SArray(
+            [
+                0 0 0 0 0 0
+                0 1/4 0 0 0 0
+                0 0 1/6 0 0 0
+                0 0 0 3/8 0 0
+                0 0 0 0 1/2 0
+                0 0 3/5 0 0 2/5
             ]
         )
     )

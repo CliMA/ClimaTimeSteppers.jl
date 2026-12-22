@@ -27,6 +27,7 @@ ALGORITHMS = (
     IMKG254b,
     IMKG254c,
     HOMMEM1,
+    HOMMEM2b,
     ARS233,
     ARS343,
     ARS443,
